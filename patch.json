@@ -1,6 +1,6 @@
 {
   "project": "johnpolacek/three-isometric-cutaway",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "channel": "public",
   "files": "dist",
   "recipe": "recipe.json"

@@ -5,7 +5,9 @@ engine: three.js
 
 # Three.js Isometric Cutaway Room Viewer
 
-![Isometric cutaway of a lit tavern study room in Three.js](shots/cover.png)
+[![Live demo on Patch](https://img.shields.io/badge/demo-live%20on%20Patch-ff6a3d?style=for-the-badge)](https://patch.gg/johnpolacek/three-isometric-cutaway)
+
+[![Isometric cutaway of a lit tavern study room in Three.js](shots/cover.png)](https://patch.gg/johnpolacek/three-isometric-cutaway)
 
 A drop-in Three.js isometric room cutaway system with **automatic 360° orbit wall-clipping**, **shadow-safe clipping** (so cut-away roofs and near walls cast no phantom shadows), **solid stencil-buffer cut caps** (so sliced walls, chimneys, and columns look solid instead of hollow), **wall-trim inset** (so proud wainscoting and shelves don’t float), an **architectural diorama plinth**, and a **radial studio surround**.
 

@@ -301,9 +301,72 @@ async function boot() {
     applyQuality()
   })
 
+  // Keyboard: arrows/WASD orbit and tilt, +/- zoom, 1-3 switch rooms, R resets the view.
+  const held = new Set<string>()
+  const ROOM_KEYS: Record<string, RoomId> = { Digit1: "tavern", Digit2: "crypt", Digit3: "alchemist" }
+  const MOVE_KEYS = new Set([
+    "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+    "KeyA", "KeyD", "KeyW", "KeyS",
+    "Equal", "NumpadAdd", "Minus", "NumpadSubtract",
+  ])
+  // Let sliders, selects, and text fields keep their own keys.
+  const isEditing = (t: EventTarget | null) =>
+    t instanceof HTMLElement &&
+    (t.isContentEditable ||
+      t.tagName === "SELECT" ||
+      t.tagName === "TEXTAREA" ||
+      (t instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(t.type)))
+
+  window.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || isEditing(e.target)) return
+    if (MOVE_KEYS.has(e.code)) {
+      held.add(e.code)
+      e.preventDefault()
+      return
+    }
+    if (e.repeat) return
+    const room = ROOM_KEYS[e.code]
+    if (room) {
+      applyControl("room", room)
+      block.state({ room })
+      e.preventDefault()
+    } else if (e.code === "KeyR") {
+      applyFrame()
+      e.preventDefault()
+    }
+  })
+  window.addEventListener("keyup", (e) => held.delete(e.code))
+  window.addEventListener("blur", () => held.clear())
+
+  const keyOffset = new THREE.Vector3()
+  const keySpherical = new THREE.Spherical()
+  const keyOrbit = (dt: number) => {
+    if (!held.size) return
+    const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0)
+    const yaw = on("ArrowRight", "KeyD") - on("ArrowLeft", "KeyA")
+    const pitch = on("ArrowUp", "KeyW") - on("ArrowDown", "KeyS")
+    const zoom = on("Minus", "NumpadSubtract") - on("Equal", "NumpadAdd")
+    keySpherical.setFromVector3(keyOffset.copy(camera.position).sub(controls.target))
+    keySpherical.theta += yaw * dt * Math.PI * 0.5
+    keySpherical.phi = THREE.MathUtils.clamp(
+      keySpherical.phi - pitch * dt * Math.PI * 0.25,
+      controls.minPolarAngle,
+      controls.maxPolarAngle,
+    )
+    keySpherical.radius = THREE.MathUtils.clamp(
+      keySpherical.radius * Math.exp(zoom * dt * 0.7),
+      controls.minDistance,
+      controls.maxDistance,
+    )
+    camera.position.copy(controls.target).add(keyOffset.setFromSpherical(keySpherical))
+  }
+
   // Render minimal local controls ONLY when opened standalone (not embedded in Patch's iframe).
   const embedded = window.parent && window.parent !== window
-  if (!embedded && !new URLSearchParams(window.location.search).has("clean")) {
+  const clean = new URLSearchParams(window.location.search).has("clean")
+  // The keyboard hint shows in Patch's embed too, since the keys work there.
+  if (!clean) document.getElementById("hint")!.classList.add("visible")
+  if (!embedded && !clean) {
     syncStandaloneUi = mountStandaloneUi(applyControl, () => applyFrame())
   }
 
@@ -322,6 +385,7 @@ async function boot() {
     const dt = Math.max(0, Math.min(0.1, (now - lastTime) / 1000))
     lastTime = now
     elapsed += dt
+    keyOrbit(dt)
     controls.update()
     cutaway.update(camera)
     activeRoom.update(elapsed)
@@ -340,9 +404,7 @@ function mountStandaloneUi(
   onReset: () => void,
 ) {
   const panel = document.getElementById("standalone-ui")!
-  const hint = document.getElementById("hint")!
   panel.classList.add("visible")
-  hint.classList.add("visible")
 
   panel.innerHTML = `
     <h1>Isometric Cutaway</h1>
