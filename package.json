@@ -1,0 +1,25 @@
+{
+  "name": "three-isometric-cutaway",
+  "version": "1.0.0",
+  "description": "Shadow-safe isometric room cutaway viewer for Three.js with automatic orbit wall-clipping, wall-trim inset, architectural plinth, and studio surround.",
+  "type": "module",
+  "license": "MIT",
+  "author": "John Polacek",
+  "main": "./src/cutaway.ts",
+  "exports": {
+    ".": "./src/cutaway.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.183.2"
+  },
+  "devDependencies": {
+    "@types/three": "^0.183.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.2.0"
+  }
+}
