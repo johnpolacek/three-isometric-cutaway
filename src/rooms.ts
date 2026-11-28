@@ -180,8 +180,10 @@ function buildTavern(tex: TextureBundle): BuiltRoom {
   const flameCoreMat = new THREE.MeshBasicMaterial({ color: "#fff0a8" })
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.56, 7), flameMat)
   flame.position.set(-1.2, 0.42, -D / 2 + 0.74)
+  flame.userData.noCap = true
   const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 7), flameCoreMat)
   flameCore.position.set(-1.2, 0.36, -D / 2 + 0.76)
+  flameCore.userData.noCap = true
   group.add(flame, flameCore)
   const hearthLight = new THREE.PointLight("#ff8b38", 16, 9, 1.6)
   hearthLight.position.set(-1.2, 0.68, -D / 2 + 1.05)
@@ -325,6 +327,7 @@ function buildCrypt(tex: TextureBundle): BuiltRoom {
     addCyl(group, 0.34, 0.18, 0.22, 8, ironMat, bx, 0.86, bz)
     const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), emberMat)
     f.position.set(bx, 1.06, bz)
+    f.userData.noCap = true
     group.add(f)
     flames.push(f)
     const l = new THREE.PointLight("#ff8b3d", 8.5, 7, 1.7)
@@ -411,11 +414,14 @@ function buildAlchemist(tex: TextureBundle): BuiltRoom {
   addCyl(group, 0.14, 0.18, 0.06, 12, brass, 0.12, 0.99, -0.18)
   addCyl(group, 0.03, 0.04, 0.34, 8, brass, 0.12, 1.18, -0.18)
   const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.018, 8, 28), brass)
+  r1.userData.noCap = true
   const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.015, 8, 24), brass)
+  r2.userData.noCap = true
   const core = new THREE.Mesh(
     new THREE.SphereGeometry(0.065, 12, 12),
     new THREE.MeshStandardMaterial({ color: "#ffd87a", emissive: "#ffb33b", emissiveIntensity: 1.1, roughness: 0.2 }),
   )
+  core.userData.noCap = true
   orrery.add(r1, r2, core)
   group.add(orrery)
 

@@ -7,13 +7,13 @@ engine: three.js
 
 ![Isometric cutaway of a lit tavern study room in Three.js](shots/cover.png)
 
-A drop-in Three.js isometric room cutaway system with **automatic 360° orbit wall-clipping**, **shadow-safe clipping** (so cut-away roofs and near walls cast no phantom shadows), **wall-trim inset** (so proud wainscoting and shelves don’t float), an **architectural diorama plinth**, and a **radial studio surround**.
+A drop-in Three.js isometric room cutaway system with **automatic 360° orbit wall-clipping**, **shadow-safe clipping** (so cut-away roofs and near walls cast no phantom shadows), **solid stencil-buffer cut caps** (so sliced walls, chimneys, and columns look solid instead of hollow), **wall-trim inset** (so proud wainscoting and shelves don’t float), an **architectural diorama plinth**, and a **radial studio surround**.
 
 Extracted from the 3D tabletop stage of [D20 Adventures](https://d20adventures.com).
 
 ## What this owns
 
-- `src/cutaway.ts` — the entire cutaway system (~250 lines, zero dependencies beyond `three`). Manages 5 world-space `THREE.Plane`s, material `clipShadows` patching/restoration, orbit quadrant switching with hysteresis, the diorama plinth mesh, and the radial studio backdrop.
+- `src/cutaway.ts` — the entire cutaway system (~370 lines, zero dependencies beyond `three`). Manages 5 world-space `THREE.Plane`s, material `clipShadows` patching/restoration, stencil-buffer solid cut caps, orbit quadrant switching with hysteresis, the diorama plinth mesh, and the radial studio backdrop.
 - `src/rooms.ts` & `src/textures.ts` — three self-contained procedural demo rooms (Tavern Study, Stone Crypt, Alchemist Loft) with canvas-generated albedo/bump textures and zero external assets.
 
 ## Use it in a game
@@ -33,6 +33,7 @@ const cutaway = createIsometricCutaway({
   wallTrim: 0.16,      // cuts just inside near walls so proud trim/shelves don't float
   wallThickness: 0.36, // keeps the two far walls solid to their outer face
   clipShadows: true,   // keeps cut-away roofs out of directional shadow maps
+  solidCaps: true,     // fills sliced walls, chimneys, and columns with solid stencil caps
   plinth: true,
 })
 

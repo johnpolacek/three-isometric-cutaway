@@ -71,6 +71,8 @@ const state = {
   lighting: "hearth" as LightingMood,
   wall_trim: 0.16,
   shadow_clip: true,
+  solid_caps: true,
+  cap_color: "#231b16",
   plinth: true,
   plinth_color: "#2b211a",
   azimuth: 45,
@@ -83,7 +85,7 @@ async function boot() {
     patchBlock: (opts: Record<string, unknown>) => PatchBlockApi
   }
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" })
+  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: "high-performance" })
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   renderer.shadowMap.enabled = true
@@ -135,6 +137,8 @@ async function boot() {
     azimuth: state.azimuth,
     autoCut: state.auto_cut,
     clipShadows: state.shadow_clip,
+    solidCaps: state.solid_caps,
+    capColor: state.cap_color,
     plinth: state.plinth,
     plinthColor: state.plinth_color,
     surround: MOODS[state.lighting].surround,
@@ -244,6 +248,14 @@ async function boot() {
       case "shadow_clip":
         state.shadow_clip = Boolean(value)
         cutaway.setClipShadows(state.shadow_clip)
+        break
+      case "solid_caps":
+        state.solid_caps = Boolean(value)
+        cutaway.setSolidCaps(state.solid_caps, state.cap_color)
+        break
+      case "cap_color":
+        state.cap_color = String(value)
+        cutaway.setSolidCaps(state.solid_caps, state.cap_color)
         break
       case "plinth":
         state.plinth = Boolean(value)
@@ -364,6 +376,7 @@ function mountStandaloneUi(
     </div>
     <div class="ctrl-check"><label for="u-auto">Auto-cut on orbit</label><input id="u-auto" type="checkbox" /></div>
     <div class="ctrl-check"><label for="u-shad">Clip shadows</label><input id="u-shad" type="checkbox" /></div>
+    <div class="ctrl-check"><label for="u-caps">Solid cut caps</label><input id="u-caps" type="checkbox" /></div>
     <div class="ctrl-check"><label for="u-plinth">Diorama plinth</label><input id="u-plinth" type="checkbox" /></div>
     <div class="ctrl-btns">
       <button id="b-tavern">Tavern</button>
@@ -381,6 +394,7 @@ function mountStandaloneUi(
   const elTrim = document.getElementById("u-trim") as HTMLInputElement
   const elAuto = document.getElementById("u-auto") as HTMLInputElement
   const elShad = document.getElementById("u-shad") as HTMLInputElement
+  const elCaps = document.getElementById("u-caps") as HTMLInputElement
   const elPlinth = document.getElementById("u-plinth") as HTMLInputElement
 
   const sync = () => {
@@ -394,6 +408,7 @@ function mountStandaloneUi(
     document.getElementById("v-trim")!.textContent = `${state.wall_trim.toFixed(2)} m`
     elAuto.checked = state.auto_cut
     elShad.checked = state.shadow_clip
+    elCaps.checked = state.solid_caps
     elPlinth.checked = state.plinth
   }
   sync()
@@ -405,6 +420,7 @@ function mountStandaloneUi(
   elTrim.oninput = () => applyControl("wall_trim", Number(elTrim.value))
   elAuto.onchange = () => applyControl("auto_cut", elAuto.checked)
   elShad.onchange = () => applyControl("shadow_clip", elShad.checked)
+  elCaps.onchange = () => applyControl("solid_caps", elCaps.checked)
   elPlinth.onchange = () => applyControl("plinth", elPlinth.checked)
 
   document.getElementById("b-tavern")!.onclick = () => {

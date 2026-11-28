@@ -93,6 +93,20 @@
         "default": true
       },
       {
+        "id": "solid_caps",
+        "label": "Solid cut caps",
+        "hint": "Fill sliced walls, chimneys, and columns with stencil-buffer cross-section caps.",
+        "type": "toggle",
+        "default": true
+      },
+      {
+        "id": "cap_color",
+        "label": "Cut cap color",
+        "hint": "Cross-section fill color used on sliced walls and columns.",
+        "type": "color",
+        "default": "#231b16"
+      },
+      {
         "id": "plinth",
         "label": "Diorama plinth",
         "hint": "Solid slab underneath the cut floor so the cutaway reads as a physical model.",

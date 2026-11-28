@@ -26,6 +26,10 @@ export interface CutawayOptions {
   autoCut?: boolean
   /** Attach clipping planes + clipShadows=true to materials so cut roofs/walls cast no phantom shadows. Default: true */
   clipShadows?: boolean
+  /** Render solid stencil-buffer cross-section caps across sliced walls, chimneys, and columns. Default: true */
+  solidCaps?: boolean
+  /** Cross-section cap fill color. Default: "#231b16" */
+  capColor?: string
   /** Render a solid architectural plinth under the cut floor. Default: true */
   plinth?: boolean
   /** Plinth base color. Default: "#2b211a" */
@@ -68,6 +72,8 @@ export interface IsometricCutaway {
   setAutoCut(enabled: boolean): void
   /** Toggle shadow clipping on world materials. */
   setClipShadows(enabled: boolean): void
+  /** Toggle or recolor solid stencil-buffer cut caps on sliced geometry. */
+  setSolidCaps(enabled: boolean, color?: string): void
   /** Toggle or recolor the diorama plinth slab. */
   setPlinth(visible: boolean, color?: string): void
   /** Update the radial studio surround colors. */
@@ -117,6 +123,7 @@ export function createIsometricCutaway(options: CutawayOptions): IsometricCutawa
   let cutHeight = options.cutHeight ?? room.max[1] - 0.56
   let autoCut = options.autoCut ?? true
   let clipShadows = options.clipShadows ?? true
+  let solidCaps = options.solidCaps ?? true
   let plinthTop = options.plinthTop
 
   const initAz = THREE.MathUtils.degToRad(options.azimuth ?? 45)
@@ -137,6 +144,131 @@ export function createIsometricCutaway(options: CutawayOptions): IsometricCutawa
   const prevBackground = scene.background
   const prevLocalClipping = renderer.localClippingEnabled
   let surroundTex: THREE.CanvasTexture | null = null
+
+  // Stencil-buffer solid cut caps for the 3 slicing planes (nearX = 0, nearZ = 2, top = 4).
+  // Guard: Three.js r163+ defaults `stencil` to false on WebGLRenderer; disable caps safely if absent.
+  const hasStencil = Boolean(renderer.getContextAttributes()?.stencil)
+  if (solidCaps && !hasStencil) {
+    console.warn("[three-isometric-cutaway] solidCaps requires WebGLRenderer({ stencil: true }); disabling cut caps.")
+    solidCaps = false
+  }
+  const CAP_INDICES = [0, 2, 4] as const
+  const capGroup = new THREE.Group()
+  capGroup.name = "cutaway:caps"
+  capGroup.visible = solidCaps && hasStencil
+  scene.add(capGroup)
+
+  const capPlaneGeom = new THREE.PlaneGeometry(1, 1)
+  const capColor = new THREE.Color(options.capColor ?? "#231b16")
+
+  type CapSlot = {
+    planeIdx: number
+    stencilRoot: THREE.Group
+    backMat: THREE.MeshBasicMaterial
+    frontMat: THREE.MeshBasicMaterial
+    capMat: THREE.MeshStandardMaterial
+    capQuad: THREE.Mesh
+  }
+
+  const capSlots: CapSlot[] = CAP_INDICES.map((planeIdx, slotNum) => {
+    const order = 10 + slotNum * 10
+    const backMat = new THREE.MeshBasicMaterial({
+      depthWrite: false,
+      depthTest: false,
+      colorWrite: false,
+      side: THREE.BackSide,
+      clippingPlanes: [planes[planeIdx]],
+      stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.IncrementWrapStencilOp,
+      stencilZFail: THREE.IncrementWrapStencilOp,
+      stencilZPass: THREE.IncrementWrapStencilOp,
+    })
+    const frontMat = new THREE.MeshBasicMaterial({
+      depthWrite: false,
+      depthTest: false,
+      colorWrite: false,
+      side: THREE.FrontSide,
+      clippingPlanes: [planes[planeIdx]],
+      stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.DecrementWrapStencilOp,
+      stencilZFail: THREE.DecrementWrapStencilOp,
+      stencilZPass: THREE.DecrementWrapStencilOp,
+    })
+    const otherPlanes = planes.filter((_, j) => j !== planeIdx)
+    const capMat = new THREE.MeshStandardMaterial({
+      color: capColor,
+      roughness: 0.92,
+      metalness: 0.04,
+      clippingPlanes: otherPlanes,
+      stencilWrite: true,
+      stencilRef: 0,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ZeroStencilOp,
+      stencilZFail: THREE.ZeroStencilOp,
+      stencilZPass: THREE.ZeroStencilOp,
+    })
+    const stencilRoot = new THREE.Group()
+    stencilRoot.name = `cutaway:stencil-${planeIdx}`
+    const capQuad = new THREE.Mesh(capPlaneGeom, capMat)
+    capQuad.name = `cutaway:cap-${planeIdx}`
+    capQuad.renderOrder = order + 1
+    capQuad.frustumCulled = false
+    capQuad.onAfterRender = (r) => r.clearStencil()
+    capGroup.add(stencilRoot, capQuad)
+    return { planeIdx, stencilRoot, backMat, frontMat, capMat, capQuad }
+  })
+
+  const rebuildStencilMeshes = () => {
+    world.updateMatrixWorld(true)
+    const closedMeshes: THREE.Mesh[] = []
+    world.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || obj.userData?.noCap) return
+      closedMeshes.push(obj)
+    })
+    for (let s = 0; s < capSlots.length; s++) {
+      const slot = capSlots[s]
+      slot.stencilRoot.clear()
+      const order = 10 + s * 10
+      for (const src of closedMeshes) {
+        const back = new THREE.Mesh(src.geometry, slot.backMat)
+        back.matrixAutoUpdate = false
+        back.matrix.copy(src.matrixWorld)
+        back.renderOrder = order
+        const front = new THREE.Mesh(src.geometry, slot.frontMat)
+        front.matrixAutoUpdate = false
+        front.matrix.copy(src.matrixWorld)
+        front.renderOrder = order
+        slot.stencilRoot.add(back, front)
+      }
+    }
+  }
+
+  const updateCapQuads = () => {
+    const [x0, y0, z0] = room.min
+    const [x1, y1, z1] = room.max
+    const span = Math.max(x1 - x0, y1 - y0, z1 - z0) + wallThickness * 4 + 4
+    const coplanar = new THREE.Vector3()
+    const target = new THREE.Vector3()
+    for (const slot of capSlots) {
+      const p = planes[slot.planeIdx]
+      const showTop = slot.planeIdx !== 4 || Number.isFinite(cutHeight)
+      slot.capQuad.visible = showTop
+      slot.stencilRoot.visible = showTop
+      if (!showTop) continue
+      p.coplanarPoint(coplanar)
+      // Shift along the plane to stay centered over the room.
+      const offset = center.clone().sub(coplanar)
+      const distAlongNormal = offset.dot(p.normal)
+      coplanar.addScaledVector(offset, 1).addScaledVector(p.normal, -distAlongNormal)
+      slot.capQuad.position.copy(coplanar)
+      // Face outward along -plane.normal (toward the cut-open viewer side).
+      target.copy(coplanar).addScaledVector(p.normal, -1)
+      slot.capQuad.lookAt(target)
+      slot.capQuad.scale.set(span, span, 1)
+    }
+  }
 
   const plinthMat = new THREE.MeshStandardMaterial({
     color: options.plinthColor ?? "#2b211a",
@@ -189,6 +321,7 @@ export function createIsometricCutaway(options: CutawayOptions): IsometricCutawa
 
     plinthMesh.scale.set(spanX, depth, spanZ)
     plinthMesh.position.set((minX + maxX) / 2, floorY - depth / 2, (minZ + maxZ) / 2)
+    updateCapQuads()
   }
 
   const applyToMaterials = () => {
@@ -209,6 +342,7 @@ export function createIsometricCutaway(options: CutawayOptions): IsometricCutawa
         m.needsUpdate = true
       }
     })
+    rebuildStencilMeshes()
   }
 
   const setSurround = (colors: [string, string] | null) => {
@@ -283,6 +417,15 @@ export function createIsometricCutaway(options: CutawayOptions): IsometricCutawa
       applyToMaterials()
     },
 
+    setSolidCaps(enabled: boolean, color?: string) {
+      solidCaps = enabled && hasStencil
+      capGroup.visible = solidCaps
+      if (color) {
+        capColor.set(color)
+        for (const slot of capSlots) slot.capMat.color.set(capColor)
+      }
+    },
+
     setPlinth(visible: boolean, color?: string) {
       plinthMesh.visible = visible
       if (color) plinthMat.color.set(color)
@@ -331,6 +474,14 @@ export function createIsometricCutaway(options: CutawayOptions): IsometricCutawa
       scene.remove(plinthMesh)
       plinthMesh.geometry.dispose()
       plinthMat.dispose()
+      scene.remove(capGroup)
+      capPlaneGeom.dispose()
+      for (const slot of capSlots) {
+        slot.stencilRoot.clear()
+        slot.backMat.dispose()
+        slot.frontMat.dispose()
+        slot.capMat.dispose()
+      }
       if (surroundTex) {
         surroundTex.dispose()
         surroundTex = null
