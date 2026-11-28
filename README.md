@@ -9,7 +9,7 @@ engine: three.js
 
 A drop-in Three.js isometric room cutaway system with **automatic 360° orbit wall-clipping**, **shadow-safe clipping** (so cut-away roofs and near walls cast no phantom shadows), **solid stencil-buffer cut caps** (so sliced walls, chimneys, and columns look solid instead of hollow), **wall-trim inset** (so proud wainscoting and shelves don’t float), an **architectural diorama plinth**, and a **radial studio surround**.
 
-Extracted from the 3D tabletop stage of [D20 Adventures](https://d20adventures.com).
+Extracted from the 3D tabletop stage of [D20 Adventures](https://d20adventures.com). [Try the interactive demo →](https://patch.gg/johnpolacek/three-isometric-cutaway)
 
 ## What this owns
 
